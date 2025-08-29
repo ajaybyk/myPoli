@@ -1,75 +1,145 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Text } from '@react-navigation/elements';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Dimensions, Platform, StyleSheet, View } from 'react-native';
 
-import { HelloWave } from '@/components/HelloWave';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
+export default function MapScreen() {
+  const [selectedPolygon, setSelectedPolygon] = useState<string | null>(null);
+  /*const geoJsonData = require('C:\\Users\\ajayk\\BallotIQ\\app\\(tabs)\\countiesTest.json');*/
+  const [GeoJsonData, setGeoJsonData] = useState<GeoJsonData | null>(null);;
+  const [loading, setLoading] = useState(true);
 
-export default function HomeScreen() {
+  type GeoJsonFeature = {
+    type: string;
+    properties: {
+      STATEFP: string;
+      COUNTYFP: string;
+      COUNTYNS: string;
+      AFFGEOID: string;
+      GEOID: string;
+      NAME: string;
+      LSAD: string;
+      ALAND: number;
+      AWATER: number;
+    };
+    geometry: {
+      type: string;
+      coordinates: number[][][] | number[][][][]; // Nested arrays of [longitude, latitude] pairs
+    };
+  };
+
+  type GeoJsonData = {
+    type: string;
+    name: string;
+    crs: {
+      type: string;
+      properties: {
+        name: string;
+      }
+    }
+    features: GeoJsonFeature [];
+  };
+
+  useEffect(() => {
+    const fetchGeoJson = async () => {
+      try {
+        const data = await import('C:\\Users\\ajayk\\BallotIQ\\app\\(tabs)\\countiesTest.json');
+        /*const data = await response.json();*/
+        setGeoJsonData(data);
+      } catch (error) {
+        console.error('Error fetching GeoJSON data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchGeoJson();
+  }, []);
+
+  if (loading) {
+    return (
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" color="#0000ff" />
+        <Text>Loading Map Data...</Text>
+      </View>
+    );
+  }
+
+  if (!GeoJsonData) {
+    return (
+      <View style={styles.loader}>
+        <Text>Error loading GeoJSON data.</Text>
+      </View>
+    );
+  }
+
+  if (Platform.OS === 'web') {
+    // Uncomment this section if you want Leaflet for the web:
+    /*
+    const { MapContainer, TileLayer } = require('react-leaflet');
+    require('leaflet/dist/leaflet.css');
+    return (
+      <div style={{ height: '100vh', width: '100%' }}>
+        <MapContainer
+          center={[37.7749, -122.4194]} // San Francisco
+          zoom={13}
+          style={{ height: '100%', width: '100%' }}
+        >
+          <TileLayer
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          />
+        </MapContainer>
+      </div>
+    );
+    */
+  }
+
+  const MapView = require('react-native-maps').default;
+  const { Polygon } = require('react-native-maps');
+  
+  const features: GeoJsonFeature[] = GeoJsonData.features;
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+    <View style={styles.container}>
+      <MapView
+        style={styles.map}
+        initialRegion={{
+          latitude: 40.7484,
+          longitude: -73.9857,
+          latitudeDelta: 0.05,
+          longitudeDelta: 0.05,
+        }}
+      >
+        {/* Map over features to render polygons */}
+        {features.map((feature, index) => (
+          <Polygon
+            key={index}
+            coordinates={feature.geometry.coordinates.map((ring,index) =>
+              ring.map(([lng, lat]) => ({
+                latitude: lat,
+                longitude: lng,
+              }))
+            )}
+            strokeColor="rgb3a(12,0,130,1)"
+            fillColor="rgba(12, 0, 130, 0.4)"
+          />
+        ))}
+      </MapView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+  },
+  map: {
+    width: Dimensions.get('window').width,
+    height: Dimensions.get('window').height,
+  },
+  loader: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  }
 });
